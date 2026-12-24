@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>খরচ ট্র্যাকার | Expense Tracker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Hind Siliguri', system-ui, sans-serif; }
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --text: #0f172a; --text-secondary: #475569;
+      --border: #e2e8f0; --primary: #3b82f6; --primary-hover: #2563eb;
+      --danger: #ef4444; --danger-hover: #dc2626; --success: #10b981;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08); --radius: 16px;
+    }
+    body.dark {
+      --bg: #0f172a; --surface: #1e293b; --text: #f1f5f9; --text-secondary: #94a3b8;
+      --border: #334155; --primary: #60a5fa; --primary-hover: #3b82f6;
+      --danger: #f87171; --danger-hover: #ef4444; --success: #34d399;
+      --shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    body {
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: flex; justify-content: center; padding: 0 12px 24px;
+      transition: background 0.2s, color 0.2s;
+    }
+    .app-container { max-width: 600px; width: 100%; margin-top: 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding: 0 4px; }
+    .header h1 { font-size: 1.6rem; font-weight: 600; }
+    .theme-toggle {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 40px;
+      padding: 8px 12px; cursor: pointer; font-size: 1.2rem; line-height: 1;
+      box-shadow: var(--shadow); transition: all 0.15s;
+    }
+    .theme-toggle:active { transform: scale(0.95); }
+    .card {
+      background: var(--surface); border-radius: var(--radius); padding: 18px 16px;
+      box-shadow: var(--shadow); border: 1px solid var(--border); margin-bottom: 16px;
+      transition: background 0.2s, border 0.2s;
+    }
+    .card-title {
+      font-size: 1.1rem; font-weight: 600; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px; color: var(--text-secondary);
+    }
+
+    /* ✅ নতুন ড্যাশবোর্ড কার্ড (ক্লিকেবল) */
+    .dashboard-card {
+      background: linear-gradient(135deg, var(--primary) 0%, #1d4ed8 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(59,130,246,0.35);
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+      overflow: hidden;
+      border: none;
+    }
+    .dashboard-card:active { transform: scale(0.98); }
+    .dashboard-card::after {
+      content: '👆 বিস্তারিত দেখতে ট্যাপ করুন';
+      display: block;
+      font-size: 0.78rem;
+      opacity: 0.85;
+      margin-top: 10px;
+    }
+    .dashboard-label {
+      font-size: 0.85rem;
+      opacity: 0.9;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+    .dashboard-total {
+      font-size: 2.2rem;
+      font-weight: 700;
+      margin-top: 4px;
+      line-height: 1.1;
+    }
+    .dashboard-month {
+      font-size: 0.9rem;
+      opacity: 0.9;
+      margin-top: 6px;
+      font-weight: 400;
+    }
+
+    /* ✅ ডিটেইল মোডাল */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-sheet {
+      background: var(--surface);
+      color: var(--text);
+      width: 100%;
+      max-width: 600px;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 18px 28px;
+      max-height: 80vh;
+      overflow-y: auto;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(0.22,1,0.36,1);
+      box-shadow: 0 -8px 32px rgba(0,0,0,0.25);
+    }
+    .modal-overlay.open .modal-sheet {
+      transform: translateY(0);
+    }
+    .modal-handle {
+      width: 44px; height: 5px; border-radius: 10px;
+      background: var(--border); margin: 0 auto 16px;
+    }
+    .modal-title {
+      font-size: 1.2rem; font-weight: 700; margin-bottom: 4px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-subtitle {
+      font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;
+    }
+    .modal-close {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 34px; height: 34px;
+      font-size: 1rem;
+      cursor: pointer;
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .detail-list { list-style: none; margin: 8px 0 16px; }
+    .detail-list li {
+      display: flex; justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 1.05rem;
+    }
+    .detail-list li:last-child { border-bottom: none; }
+    .detail-name { font-weight: 500; }
+    .detail-amount { font-weight: 700; color: var(--primary); }
+    .detail-total-row {
+      display: flex; justify-content: space-between;
+      padding: 16px 0 0;
+      margin-top: 8px;
+      border-top: 2px solid var(--border);
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .detail-total-row .detail-amount { color: var(--success); font-size: 1.3rem; }
+    .detail-empty {
+      text-align: center; color: var(--text-secondary);
+      padding: 30px 0; font-style: italic;
+    }
+
+    .input-area textarea {
+      width: 100%; padding: 14px 16px; border-radius: 14px;
+      border: 2px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 1rem; line-height: 1.5; resize: vertical; min-height: 90px;
+      transition: border 0.2s; font-family: 'Hind Siliguri', sans-serif;
+    }
+    .input-area textarea:focus { outline: none; border-color: var(--primary); }
+    .input-area textarea::placeholder { color: var(--text-secondary); opacity: 0.7; }
+    .btn {
+      border: none; border-radius: 40px; padding: 12px 24px; font-weight: 600;
+      font-size: 0.95rem; cursor: pointer; transition: all 0.15s;
+      font-family: 'Hind Siliguri', sans-serif;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger {
+      background: transparent; color: var(--danger); border: 1px solid var(--danger);
+      padding: 6px 12px; font-size: 0.85rem; border-radius: 30px;
+    }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--bg); }
+    .month-selector { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .month-selector select {
+      flex: 1; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 0.95rem; font-family: 'Hind Siliguri', sans-serif; cursor: pointer;
+    }
+    .entry-list {
+      list-style: none; margin-top: 8px; max-height: 420px;
+      overflow-y: auto; padding-right: 4px;
+    }
+    .entry-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border); gap: 8px;
+    }
+    .entry-item:last-child { border-bottom: none; }
+    .entry-info { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+    .entry-item-name { font-weight: 500; }
+    .entry-date {
+      font-size: 0.75rem; color: var(--text-secondary);
+      background: var(--bg); padding: 2px 8px; border-radius: 30px;
+    }
+    .entry-amount { font-weight: 600; color: var(--primary); font-size: 1rem; white-space: nowrap; }
+    .empty-state { text-align: center; color: var(--text-secondary); padding: 24px 0; font-style: italic; }
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--text); color: var(--bg); padding: 12px 24px;
+      border-radius: 40px; font-weight: 500; font-size: 0.9rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 1100;
+      opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 400px) {
+      .header h1 { font-size: 1.3rem; }
+      .dashboard-total { font-size: 1.8rem; }
+    }
+    .entry-list::-webkit-scrollbar { width: 4px; }
+    .entry-list::-webkit-scrollbar-track { background: var(--border); border-radius: 10px; }
+    .entry-list::-webkit-scrollbar-thumb { background: var(--text-secondary); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="header">
+      <h1>💰 খরচ ট্র্যাকার</h1>
+      <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">🌙</button>
+    </div>
+
+    <!-- ✅ নতুন ক্লিকেবল ড্যাশবোর্ড কার্ড -->
+    <div class="dashboard-card" id="dashboardCard" role="button" tabindex="0" aria-label="মোট খরচ দেখুন, ক্লিক করলে বিস্তারিত">
+      <div class="dashboard-label">মোট খরচ</div>
+      <div class="dashboard-total" id="dashboardTotal">০ ৳</div>
+      <div class="dashboard-month" id="dashboardMonth">—</div>
+    </div>
+
+    <!-- নতুন খরচ ইনপুট -->
+    <div class="card">
+      <div class="card-title">✍️ নতুন খরচ যোগ করুন</div>
+      <div class="input-area">
+        <textarea id="expenseInput" placeholder="উদাহরণ: চা ২০ টাকা, বাজার ৫০০ টাকা, সিগারেট ১০০ টাকা&#10;বা: Tea 20, Market 500, Bus 30"></textarea>
+      </div>
+      <div style="display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap;">
+        <button class="btn btn-primary" id="addBtn" style="flex: 1;">➕ যোগ করুন</button>
+        <button class="btn btn-outline" id="clearInputBtn" style="flex: 0.5;">মুছুন</button>
+      </div>
+    </div>
+
+    <!-- মাস সিলেক্টর + এক্সপোর্ট -->
+    <div class="card">
+      <div class="month-selector">
+        <select id="monthSelect"></select>
+        <button class="btn btn-outline" id="exportBtn" style="padding: 10px 16px; font-size: 0.85rem;">📥 এক্সপোর্ট</button>
+      </div>
+    </div>
+
+    <!-- হিস্টোরি -->
+    <div class="card">
+      <div class="card-title" style="justify-content: space-between;">
+        <span>📋 হিস্টোরি</span>
+        <span style="font-size: 0.8rem; font-weight: 400; color: var(--text-secondary);" id="entryCountLabel"></span>
+      </div>
+      <ul class="entry-list" id="entryList">
+        <li class="empty-state">কোনো এন্ট্রি নেই</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ✅ ডিটেইল মোডাল -->
+  <div class="modal-overlay" id="detailModal" aria-hidden="true">
+    <div class="modal-sheet" id="detailSheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-handle"></div>
+      <div class="modal-title">
+        <span id="modalTitle">বিস্তারিত ব্রেকডাউন</span>
+        <button class="modal-close" id="modalCloseBtn" aria-label="বন্ধ করুন">✕</button>
+      </div>
+      <div class="modal-subtitle" id="modalSubtitle"></div>
+      <ul class="detail-list" id="detailList"></ul>
+      <div class="detail-total-row">
+        <span>মোট</span>
+        <span class="detail-amount" id="detailTotal">০ ৳</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      const STORAGE_KEY = 'expense_tracker_entries_v3';
+      const THEME_KEY = 'expense_tracker_theme_v3';
+
+      let entries = [];
+      let selectedMonth = null;
+
+      let expenseInput, addBtn, clearInputBtn, monthSelect, entryListEl,
+          exportBtn, themeToggle, toastEl, entryCountLabel,
+          dashboardCard, dashboardTotal, dashboardMonth,
+          detailModal, detailSheet, detailList, detailTotal, modalSubtitle,
+          modalCloseBtn;
+
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastEl._timeout);
+        toastEl._timeout = setTimeout(() => { toastEl.classList.remove('show'); }, 2000);
+      }
+
+      function bengaliToEnglishDigits(str) {
+        const map = { '০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9' };
+        return String(str).replace(/[০-৯]/g, function(ch) { return map[ch] || ch; });
+      }
+
+      function formatAmount(amount) {
+        return Number(amount).toLocaleString('en-IN') + ' ৳';
+      }
+
+      function getCurrentMonth() {
+        const now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      }
+
+      function getMonthLabel(ym) {
+        const p = ym.split('-');
+        const year = parseInt(p[0], 10), month = parseInt(p[1], 10);
+        const names = ['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+        return names[month - 1] + ' ' + year;
+      }
+
+      function loadEntries() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          entries = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(entries)) entries = [];
+          entries = entries.map(function(e) {
+            return {
+              id: e.id || (Date.now() + Math.random()),
+              name: e.name || 'অন্যান্য',
+              amount: Number(e.amount) || 0,
+              date: e.date || new Date().toISOString().slice(0, 10)
+            };
+          });
+        } catch (err) { entries = []; }
+      }
+
+      function saveEntries() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch (e) {}
+      }
+
+      // ✅ ক্যাটাগরি ম্যাপ — নাস্তা যোগ করা হয়েছে
+      const CATEGORY_MAP = [
+        { keywords: ['চা','tea','কফি','coffee'], category: 'চা' },
+        { keywords: ['বাজার','market','bazar','সদাই','grocery'], category: 'বাজার' },
+        { keywords: ['সিগারেট','cigarette'], category: 'সিগারেট' },
+        { keywords: ['নাস্তা','নাশতা','snack','breakfast','নাস্তা'], category: 'নাস্তা' },
+        { keywords: ['যাতায়াত','bus','রিকশা','rickshaw','ট্রেন','train','সিএনজি','cng','uber','pathao','ভাড়া'], category: 'যাতায়াত' },
+        { keywords: ['খাবার','food','লাঞ্চ','dinner','রেস্টুরেন্ট','restaurant'], category: 'খাবার' },
+        { keywords: ['বিল','bill','বিদ্যুৎ','electricity','গ্যাস','gas','পানি','water','ইন্টারনেট','internet'], category: 'বিল' },
+        { keywords: ['ঔষধ','medicine','ফার্মেসি','pharmacy','ডাক্তার','doctor'], category: 'ঔষধ' },
+        { keywords: ['শিক্ষা','education','বই','book','ফি','fee','টিউশন','tuition'], category: 'শিক্ষা' },
+        { keywords: ['পোশাক','cloth','কাপড়','শার্ট','shirt','প্যান্ট','pant','জুতা','shoe'], category: 'পোশাক' },
+        { keywords: ['মোবাইল','mobile','রিচার্জ','recharge','ফোন','phone'], category: 'মোবাইল' },
+        { keywords: ['ধর্ম','religion','দান','donation','মসজিদ','mosque','পূজা','puja'], category: 'ধর্ম' },
+        { keywords: ['বিনোদন','entertainment','সিনেমা','cinema','মুভি','movie','গেম','game'], category: 'বিনোদন' },
+      ];
+
+      function getCategory(itemName) {
+        if (!itemName) return 'অন্যান্য';
+        const lower = String(itemName).toLowerCase();
+        for (let i = 0; i < CATEGORY_MAP.length; i++) {
+          const group = CATEGORY_MAP[i];
+          for (let j = 0; j < group.keywords.length; j++) {
+            if (lower.indexOf(group.keywords[j].toLowerCase()) !== -1) return group.category;
+          }
+        }
+        return 'অন্যান্য';
+      }
+
+      function parseExpenses(text) {
+        const parts = String(text).split(/[,\n]+/).map(function(s) { return s.trim(); }).filter(function(s) { return s.length > 0; });
+        const results = [];
+        for (let i = 0; i < parts.length; i++) {
+          let normalized = bengaliToEnglishDigits(parts[i]);
+          normalized = normalized.replace(/টাকা|taka|৳/gi, ' ').trim();
+          const numMatch = normalized.match(/(\d+(?:\.\d+)?)/);
+          if (!numMatch) continue;
+          const amount = parseFloat(numMatch[1]);
+          if (isNaN(amount) || amount <= 0) continue;
+          let name = normalized.replace(numMatch[0], '').replace(/\s+/g, ' ').trim();
+          name = name.replace(/^[\-–—:]+|[\-–—:]+$/g, '').trim();
+          if (!name) name = 'অন্যান্য';
+          results.push({ name: name, amount: amount });
+        }
+        return results;
+      }
+
+      function addEntriesFromInput() {
+        const text = expenseInput.value.trim();
+        if (!text) { showToast('অনুগ্রহ করে কিছু লিখুন'); return; }
+        const parsed = parseExpenses(text);
+        if (parsed.length === 0) { showToast('কোনো বৈধ খরচ পাওয়া যায়নি (সংখ্যা সহ লিখুন)'); return; }
+
+        const today = new Date().toISOString().slice(0, 10);
+        for (let i = 0; i < parsed.length; i++) {
+          entries.push({
+            id: Date.now() + Math.random() + i,
+            name: parsed[i].name,
+            amount: parsed[i].amount,
+            date: today
+          });
+        }
+        saveEntries();
+        const entryMonth = today.slice(0, 7);
+        if (entryMonth !== selectedMonth) selectedMonth = entryMonth;
+        expenseInput.value = '';
+        updateMonthSelector();
+        renderAll();
+        showToast('✅ ' + parsed.length + 'টি খরচ যোগ হয়েছে');
+      }
+
+      function deleteEntry(id) {
+        entries = entries.filter(function(e) { return e.id !== id; });
+        saveEntries();
+        renderAll();
+        showToast('🗑️ এন্ট্রি মুছে ফেলা হয়েছে');
+      }
+
+      function updateMonthSelector() {
+        if (!monthSelect) return;
+        const set = {};
+        for (let i = 0; i < entries.length; i++) {
+          if (entries[i].date) set[entries[i].date.slice(0, 7)] = true;
+        }
+        const nowMonth = getCurrentMonth();
+        set[nowMonth] = true;
+        if (selectedMonth) set[selectedMonth] = true;
+        const months = Object.keys(set).sort().reverse();
+        if (!selectedMonth || months.indexOf(selectedMonth) === -1) selectedMonth = nowMonth;
+        monthSelect.innerHTML = '';
+        for (let i = 0; i < months.length; i++) {
+          const opt = document.createElement('option');
+          opt.value = months[i];
+          opt.textContent = getMonthLabel(months[i]);
+          if (months[i] === selectedMonth) opt.selected = true;
+          monthSelect.appendChild(opt);
+        }
+      }
+
+      // ✅ মাসের ডেটা থেকে ক্যাটাগরি ব্রেকডাউন বের করা
+      function getCategoryBreakdown(filtered) {
+        const catMap = {};
+        for (let i = 0; i < filtered.length; i++) {
+          const cat = getCategory(filtered[i].name);
+          catMap[cat] = (catMap[cat] || 0) + filtered[i].amount;
+        }
+        return Object.keys(catMap).map(function(k) { return [k, catMap[k]]; })
+          .sort(function(a, b) { return b[1] - a[1]; });
+      }
+
+      // ✅ ড্যাশবোর্ড আপডেট
+      function renderDashboard() {
+        const ym = selectedMonth;
+        if (!ym) return;
+        const filtered = entries.filter(function(e) { return e.date && e.date.indexOf(ym) === 0; });
+        let total = 0;
+        for (let i = 0; i < filtered.length; i++) total += filtered[i].amount;
+        dashboardTotal.textContent = formatAmount(total);
+        dashboardMonth.textContent = getMonthLabel(ym);
+      }
+
+      // ✅ ডিটেইল মোডাল খোলা
+      function openDetailModal() {
+        const ym = selectedMonth;
+        if (!ym) return;
+        const filtered = entries.filter(function(e) { return e.date && e.date.indexOf(ym) === 0; });
+        let total = 0;
+        for (let i = 0; i < filtered.length; i++) total += filtered[i].amount;
+
+        modalSubtitle.textContent = getMonthLabel(ym) + ' — আইটেমভিত্তিক ব্রেকডাউন';
+        detailTotal.textContent = formatAmount(total);
+
+        const breakdown = getCategoryBreakdown(filtered);
+        detailList.innerHTML = '';
+        if (breakdown.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'detail-empty';
+          li.textContent = 'এই মাসে কোনো খরচ নেই';
+          detailList.appendChild(li);
+        } else {
+          for (let i = 0; i < breakdown.length; i++) {
+            const li = document.createElement('li');
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'detail-name';
+            nameSpan.textContent = breakdown[i][0];
+            const amtSpan = document.createElement('span');
+            amtSpan.className = 'detail-amount';
+            amtSpan.textContent = formatAmount(breakdown[i][1]);
+            li.appendChild(nameSpan);
+            li.appendChild(amtSpan);
+            detailList.appendChild(li);
+          }
+        }
+        detailModal.classList.add('open');
+        detailModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDetailModal() {
+        detailModal.classList.remove('open');
+        detailModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+      }
+
+      function renderHistory() {
+        const ym = selectedMonth;
+        if (!ym || !entryListEl) return;
+        const filtered = entries.filter(function(e) { return e.date && e.date.indexOf(ym) === 0; })
+          .sort(function(a, b) {
+            if (b.date > a.date) return 1;
+            if (b.date < a.date) return -1;
+            return b.id - a.id;
+          });
+        if (entryCountLabel) entryCountLabel.textContent = filtered.length + 'টি';
+        entryListEl.innerHTML = '';
+        if (filtered.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'empty-state';
+          li.textContent = 'কোনো এন্ট্রি নেই';
+          entryListEl.appendChild(li);
+          return;
+        }
+        for (let i = 0; i < filtered.length; i++) {
+          const entry = filtered[i];
+          const li = document.createElement('li');
+          li.className = 'entry-item';
+          const infoDiv = document.createElement('div');
+          infoDiv.className = 'entry-info';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'entry-item-name';
+          nameSpan.textContent = entry.name;
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'entry-date';
+          const d = new Date(entry.date);
+          dateSpan.textContent = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+          const amountSpan = document.createElement('span');
+          amountSpan.className = 'entry-amount';
+          amountSpan.textContent = formatAmount(entry.amount);
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn btn-danger';
+          delBtn.textContent = '✕';
+          delBtn.type = 'button';
+          (function(entryId) {
+            delBtn.addEventListener('click', function(ev) {
+              ev.stopPropagation();
+              deleteEntry(entryId);
+            });
+          })(entry.id);
+          infoDiv.appendChild(nameSpan);
+          infoDiv.appendChild(dateSpan);
+          infoDiv.appendChild(amountSpan);
+          li.appendChild(infoDiv);
+          li.appendChild(delBtn);
+          entryListEl.appendChild(li);
+        }
+      }
+
+      function renderAll() {
+        updateMonthSelector();
+        renderDashboard();
+        renderHistory();
+      }
+
+      function exportCSV() {
+        const ym = selectedMonth;
+        if (!ym) { showToast('কোনো মাস নির্বাচন করা হয়নি'); return; }
+        const filtered = entries.filter(function(e) { return e.date && e.date.indexOf(ym) === 0; });
+        if (filtered.length === 0) { showToast('এই মাসে কোনো ডেটা নেই'); return; }
+        const headers = ['তারিখ', 'আইটেম', 'পরিমাণ', 'ক্যাটাগরি'];
+        let csv = headers.join(',') + '\n';
+        for (let i = 0; i < filtered.length; i++) {
+          const e = filtered[i];
+          const cat = getCategory(e.name);
+          const nameEsc = '"' + String(e.name).replace(/"/g, '""') + '"';
+          csv += [e.date, nameEsc, e.amount, cat].join(',') + '\n';
+        }
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'expense_' + ym + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+        showToast('📥 CSV ডাউনলোড হয়েছে');
+      }
+
+      function loadTheme() {
+        try {
+          const saved = localStorage.getItem(THEME_KEY);
+          if (saved === 'dark') {
+            document.body.classList.add('dark');
+            if (themeToggle) themeToggle.textContent = '☀️';
+          } else {
+            document.body.classList.remove('dark');
+            if (themeToggle) themeToggle.textContent = '🌙';
+          }
+        } catch (e) {}
+      }
+
+      function toggleTheme() {
+        if (document.body.classList.contains('dark')) {
+          document.body.classList.remove('dark');
+          try { localStorage.setItem(THEME_KEY, 'light'); } catch (e) {}
+          themeToggle.textContent = '🌙';
+        } else {
+          document.body.classList.add('dark');
+          try { localStorage.setItem(THEME_KEY, 'dark'); } catch (e) {}
+          themeToggle.textContent = '☀️';
+        }
+      }
+
+      function init() {
+        expenseInput = document.getElementById('expenseInput');
+        addBtn = document.getElementById('addBtn');
+        clearInputBtn = document.getElementById('clearInputBtn');
+        monthSelect = document.getElementById('monthSelect');
+        entryListEl = document.getElementById('entryList');
+        exportBtn = document.getElementById('exportBtn');
+        themeToggle = document.getElementById('themeToggle');
+        toastEl = document.getElementById('toast');
+        entryCountLabel = document.getElementById('entryCountLabel');
+
+        dashboardCard = document.getElementById('dashboardCard');
+        dashboardTotal = document.getElementById('dashboardTotal');
+        dashboardMonth = document.getElementById('dashboardMonth');
+
+        detailModal = document.getElementById('detailModal');
+        detailSheet = document.getElementById('detailSheet');
+        detailList = document.getElementById('detailList');
+        detailTotal = document.getElementById('detailTotal');
+        modalSubtitle = document.getElementById('modalSubtitle');
+        modalCloseBtn = document.getElementById('modalCloseBtn');
+
+        loadEntries();
+        loadTheme();
+        selectedMonth = getCurrentMonth();
+
+        addBtn.addEventListener('click', addEntriesFromInput);
+        clearInputBtn.addEventListener('click', function() {
+          expenseInput.value = ''; expenseInput.focus();
+        });
+        expenseInput.addEventListener('keydown', function(e) {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); addEntriesFromInput(); }
+        });
+        monthSelect.addEventListener('change', function(e) {
+          selectedMonth = e.target.value;
+          renderDashboard();
+          renderHistory();
+        });
+        exportBtn.addEventListener('click', exportCSV);
+        themeToggle.addEventListener('click', toggleTheme);
+
+        // ✅ ড্যাশবোর্ড কার্ডে ক্লিক → মোডাল খোলা
+        dashboardCard.addEventListener('click', openDetailModal);
+        dashboardCard.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetailModal(); }
+        });
+        modalCloseBtn.addEventListener('click', closeDetailModal);
+        detailModal.addEventListener('click', function(e) {
+          if (e.target === detailModal) closeDetailModal();
+        });
+
+        renderAll();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
